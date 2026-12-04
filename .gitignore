@@ -1,0 +1,56 @@
+# Python
+chrome_automation_profile/
+chrome_automation_profile/ShaderCache
+
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+
+# IDE / Editor
+.vscode/
+.idea/
+*.swp
+
+# Logs & debug
+*.log
+logs/
+
+# Selenium / Chrome profiles
+
+{chrome_profile_path}/
+*.crdownload
+
+# Screenshots & generated media
+
+
+# Environment / secrets
+.env
+.env.*
+*.env
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Cache
+.cache/
+pytest_cache/
+
+# Coverage
+htmlcov/
+.coverage*
+
+# Packaging
+build/
+dist/
+*.egg-info/
+
+chrome_automation_profile/
+reels_screenshots/
+test.png
+twitter_posts/
