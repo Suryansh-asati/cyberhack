@@ -105,6 +105,7 @@ def interactive_setup():
         pass
 
 def build_driver():
+    print("[DRIVER] Building Chrome WebDriver...", flush=True)
     options = Options()
     if ATTACH:
         options.debugger_address = os.environ.get("DEBUG_ADDRESS", "127.0.0.1:9222")
@@ -119,7 +120,11 @@ def build_driver():
         options.add_experimental_option('excludeSwitches', ['enable-logging'])
         options.add_argument("--no-sandbox")
         options.add_argument("--disable-dev-shm-usage")
+
+    print("[DEBUG] Starting Chrome WebDriver...", flush=True)
     driver = webdriver.Chrome(options=options)
+
+    print("[DEBUG] Chrome WebDriver started!", flush=True)
     try: driver.maximize_window()
     except Exception: pass
     return driver
