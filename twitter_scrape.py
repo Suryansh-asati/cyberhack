@@ -104,31 +104,26 @@ def interactive_setup():
     except (EOFError, KeyboardInterrupt):
         pass
 
-def build_driver():
-    print("[DRIVER] Building Chrome WebDriver...", flush=True)
-    options = Options()
-    if ATTACH:
-        options.debugger_address = os.environ.get("DEBUG_ADDRESS", "127.0.0.1:9222")
-    else:
-        automation_dir = os.environ.get("CHROME_AUTOMATION_DIR", os.path.join(os.getcwd(), "chrome_automation_profile"))
-        os.makedirs(automation_dir, exist_ok=True)
-        options.add_argument(f"--user-data-dir={automation_dir}")
-        options.add_argument("--profile-directory=Default")
-        options.add_argument("--disable-blink-features=AutomationControlled")
-        if HEADLESS:
-            options.add_argument("--headless=new")
-        options.add_experimental_option('excludeSwitches', ['enable-logging'])
-        options.add_argument("--no-sandbox")
-        options.add_argument("--disable-dev-shm-usage")
 
-    print("[DEBUG] Starting Chrome WebDriver...", flush=True)
+def build_driver():
+    print("[DRIVER] Attaching to existing Chrome...", flush=True)
+
+    options = Options()
+    options.debugger_address = os.environ.get(
+        "DEBUG_ADDRESS", "127.0.0.1:9222"
+    )
+
     driver = webdriver.Chrome(options=options)
 
-    print("[DEBUG] Chrome WebDriver started!", flush=True)
-    try: driver.maximize_window()
-    except Exception: pass
-    return driver
+    print("[DEBUG] Attached to Chrome successfully!", flush=True)
 
+    try:
+        driver.maximize_window()
+    except Exception:
+        pass
+
+    return driver
+9
 def login(driver):
     if ATTACH:
         return
