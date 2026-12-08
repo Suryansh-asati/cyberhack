@@ -1,0 +1,8 @@
+# Versions cover the currently tested Python 3.14 environment while allowing
+# compatible updates within each package's major release.
+Pillow>=12.3,<13
+pytesseract>=0.3.10,<0.4
+requests>=2.34,<3
+selenium>=4.54,<5
+torch>=2.11,<3
+transformers>=5.5,<6

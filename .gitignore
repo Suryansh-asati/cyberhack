@@ -32,6 +32,12 @@ logs/
 .env
 .env.*
 *.env
+!.env.example
+cookies/
+.cookies/
+cookies.json
+cookies.txt
+*.cookies
 
 # OS files
 .DS_Store
@@ -39,6 +45,7 @@ Thumbs.db
 
 # Cache
 .cache/
+.gemini_cache/
 pytest_cache/
 
 # Coverage
@@ -54,3 +61,14 @@ chrome_automation_profile/
 reels_screenshots/
 test.png
 twitter_posts/
+youtube_videos/
+evaluation/
+reports/
+demo_run/
+
+# Downloaded model files
+models/
+model_cache/
+*.pt
+*.pth
+*.safetensors

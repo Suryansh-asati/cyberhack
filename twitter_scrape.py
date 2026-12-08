@@ -201,36 +201,39 @@ def tagged_match(text: str) -> bool:
 def jitter_sleep():
     time.sleep(SCROLL_PAUSE + random.uniform(JITTER_MIN, JITTER_MAX))
 
+
 def save_tweet(meta: Dict[str, Any], shot_path: str | None, flagged: bool):
-    only_flagged = os.environ.get('ONLY_FLAGGED', os.environ.get('HATE_ONLY','0')).lower() in {'1','true','yes'}
-    # Ensure screenshot in flagged dir if flagged
+    # Always retain every collected post in the main metadata file.
+    meta["status"] = "HARMFUL" if flagged else "SAFE"
+
+    if shot_path:
+        meta["screenshot"] = shot_path
+
+    # Keep a separate copy of harmful-post screenshots.
+    if flagged and shot_path and os.path.exists(shot_path):
+        try:
+            import shutil
+            base = os.path.basename(shot_path)
+            target = os.path.join(FLAGGED_DIR, base)
+
+            if os.path.abspath(shot_path) != os.path.abspath(target):
+                shutil.copy2(shot_path, target)
+
+            meta["flagged_screenshot"] = target
+
+        except Exception as e:
+            print(f"[SAVE] Could not copy flagged screenshot: {e}")
+
+    # Append every post to the consolidated dataset.
+    with open(META_PATH, "a", encoding="utf-8") as f:
+        f.write(json.dumps(meta, ensure_ascii=False) + "\n")
+
+    # Retain the separate flagged metadata for compatibility.
     if flagged:
-        meta_file_path = FLAGGED_META_PATH
-    else:
-        meta_file_path = META_PATH
-    if flagged or not only_flagged:
-        if shot_path and flagged:
-            try:
-                import shutil
-                base = os.path.basename(shot_path)
-                target = os.path.join(FLAGGED_DIR, base)
-                if os.path.abspath(os.path.dirname(shot_path)) != os.path.abspath(FLAGGED_DIR):
-                    if only_flagged:
-                        shutil.move(shot_path, target)
-                        meta['screenshot'] = target
-                    else:
-                        shutil.copy2(shot_path, target)
-            except Exception:
-                pass
-        with open(meta_file_path, 'a', encoding='utf-8') as f:
+        with open(FLAGGED_META_PATH, "a", encoding="utf-8") as f:
             f.write(json.dumps(meta, ensure_ascii=False) + "\n")
-        return True
-    else:
-        # not flagged & only_flagged -> delete shot
-        if shot_path and os.path.exists(shot_path):
-            try: os.remove(shot_path)
-            except Exception: pass
-        return False
+
+    return True
 
 def _direct_search_url(term: str) -> str:
     from urllib.parse import quote

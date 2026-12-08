@@ -47,23 +47,29 @@ _HATE_COMBOS = {
 # Single-word negative verbs/adjectives that if paired with an India term => flag
 _INDIA_NEG = {"destroy", "eliminate", "hate", "boycott", "attack", "ruin", "kill"}
 
-_DEFAULT_MODEL = "cardiffnlp/twitter-roberta-base-hate"
+# _DEFAULT_MODEL = "cardiffnlp/twitter-roberta-base-hate"
+_DEFAULT_MODEL = "unitary/toxic-bert"
 _STRICT_COMBOS = os.getenv("STRICT_COMBOS", "0").lower() in {"1","true","yes"}
 _DEBUG = os.getenv("DEBUG_DETECT", "0").lower() in {"1","true","yes"}
 
-
 @lru_cache(maxsize=1)
-def _load_pipeline():  # lazy import & model load once
+def _load_pipeline():
     if os.environ.get("DISABLE_HATE_DETECT", "0").lower() in {"1", "true", "yes"}:
         return None
+
     try:
-        from transformers import pipeline  # type: ignore
-    except Exception:
-        return None
-    model_name = os.environ.get("HATE_MODEL", _DEFAULT_MODEL)
-    try:
-        return pipeline("text-classification", model=model_name, truncation=True)
-    except Exception:
+        from transformers import pipeline
+        model_name = os.environ.get("HATE_MODEL", _DEFAULT_MODEL)
+
+        return pipeline(
+            "text-classification",
+            model=model_name,
+            top_k=None,
+            truncation=True
+        )
+    except Exception as e:
+        if _DEBUG:
+            print(f"[DETECT][MODEL_LOAD_ERROR] {e}")
         return None
 
 
@@ -71,15 +77,32 @@ def _model_score(text: str):
     pl = _load_pipeline()
     if not pl:
         return None
+
     try:
-        out = pl(text[:512])  # limit length for speed
+        out = pl(text[:512])
+
+        # Normalize pipeline output into a list of predictions
         if isinstance(out, list) and out:
-            item = out[0]
-            label = str(item.get("label", "")).lower()
-            score = float(item.get("score", 0.0))
-            return {"label": label, "score": score}
-    except Exception:
-        return None
+            predictions = out[0] if isinstance(out[0], list) else out
+
+            scores = {
+                str(item["label"]).lower(): float(item["score"])
+                for item in predictions
+                if isinstance(item, dict) and "label" in item
+            }
+
+            if scores:
+                best_label = max(scores, key=scores.get)
+                return {
+                    "scores": scores,
+                    "label": best_label,
+                    "score": scores[best_label]
+                }
+
+    except Exception as e:
+        if _DEBUG:
+            print(f"[DETECT][INFERENCE_ERROR] {e}")
+
     return None
 
 
@@ -106,22 +129,45 @@ def detect_hate_or_anti_india(text: str) -> Tuple[bool, str]:
                     print(f"[DETECT][INDIA_NEG] {neg}")
                 return True, f"india+hate-keyword:\"{neg}\""
 
+
     # Model inference
     model_res = _model_score(low)
+
     if model_res:
-        thresh = float(os.environ.get("HATE_THRESHOLD", "0.60"))
+        scores = model_res["scores"]
+
+        # Initial thresholds for Toxic-BERT.
+        # These are starting values, not validated accuracy guarantees.
+        thresholds = {
+            "toxic": 0.85,
+            "severe_toxic": 0.50,
+            "obscene": 0.85,
+            "threat": 0.70,
+            "insult": 0.80,
+            "identity_hate": 0.50,
+        }
+
+        for category, threshold in thresholds.items():
+            score = scores.get(category, 0.0)
+
+            if score >= threshold:
+                if _DEBUG:
+                    print(
+                        f"[DETECT][MODEL] "
+                        f"category={category} score={score:.2f}"
+                    )
+
+                return True, f"{category}:{score:.2f}"
+
+        # Backward compatibility if another single-label model is selected
         label = model_res["label"]
         score = model_res["score"]
-        # Accept labels containing 'hate' or 'abuse'
-        if ("hate" in label or "abuse" in label) and score >= thresh:
-            if _DEBUG:
-                print(f"[DETECT][MODEL] label={label} score={score:.2f} >= {thresh}")
-            return True, f"hate:{score:.2f} label={label}"
-        # If India mentioned & moderate score -> still flag if score >= thresh*0.85
-        if any(t in low for t in _INDIA_TERMS) and score >= (thresh * 0.85) and ("hate" in label or "abuse" in label or "toxic" in label):
-            if _DEBUG:
-                print(f"[DETECT][MODEL-INDIA] label={label} score={score:.2f}")
-            return True, f"india+{label}:{score:.2f}"
+
+        if label in {"hate", "abuse", "abusive"}:
+            thresh = float(os.environ.get("HATE_THRESHOLD", "0.60"))
+
+            if score >= thresh:
+                return True, f"hate:{score:.2f} label={label}"
 
     # Gemini fallback (only if enabled and local methods didn't flag)
     if _USE_GEMINI and gemini_classify:
@@ -158,7 +204,12 @@ def detect_content(text: str, image_path: Optional[str] = None) -> Tuple[bool, s
     """
     flag, reason = detect_hate_or_anti_india(text)
     if flag:
-        return True, reason, 1.0
+        try:
+            confidence = float(reason.rsplit(":", 1)[1])
+        except (ValueError, IndexError):
+            confidence = 1.0
+
+        return True, reason, confidence
     if image_path and detect_hate_meme:
         mflag, mreason, mscore = detect_hate_meme(image_path, detect_hate_or_anti_india)
         if mflag:
