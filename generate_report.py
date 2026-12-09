@@ -54,6 +54,64 @@ def load_records(metadata_path: Path) -> list[dict[str, Any]]:
     return records
 
 
+def get_post_timestamp(record: dict[str, Any]) -> float | None:
+    """Extract a post's creation timestamp."""
+    for key in (
+        "created_at",
+        "createdAt",
+        "post_created_at",
+        "timestamp",
+        "date",
+    ):
+        value = record.get(key)
+
+        if value is None or value == "":
+            continue
+
+        try:
+            # Unix timestamp (seconds or milliseconds)
+            if isinstance(value, (int, float)):
+                timestamp = float(value)
+                if timestamp > 1e12:
+                    timestamp /= 1000
+                return timestamp
+
+            value = str(value).strip()
+
+            # Numeric timestamp stored as a string
+            try:
+                timestamp = float(value)
+                if timestamp > 1e12:
+                    timestamp /= 1000
+                return timestamp
+            except ValueError:
+                pass
+
+            # ISO 8601 date, including timestamps ending in Z
+            parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+
+            return parsed.timestamp()
+
+        except (ValueError, TypeError, OverflowError, OSError):
+            continue
+
+    return None
+
+
+def sort_records_newest_first(
+    records: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """Sort newest posts first; posts without dates go last."""
+    return sorted(
+        records,
+        key=lambda record: (
+            get_post_timestamp(record) is not None,
+            get_post_timestamp(record) or 0,
+        ),
+        reverse=True,
+    )
+
+
 def classification(record: dict[str, Any]) -> str:
     value = record.get("status", record.get("classification"))
     label = display_value(value).strip().upper()
@@ -396,6 +454,7 @@ def main() -> int:
 
     try:
         records = load_records(args.metadata)
+        records = sort_records_newest_first(records)
     except OSError as error:
         print(f"Error: could not read metadata file {args.metadata}: {error}", file=sys.stderr)
         return 1

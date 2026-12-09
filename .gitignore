@@ -58,13 +58,13 @@ dist/
 *.egg-info/
 
 chrome_automation_profile/
-# reels_screenshots/
-# test.png
-# twitter_posts/
-# youtube_videos/
-# evaluation/
-# reports/
-# demo_run/
+reels_screenshots/
+test.png
+twitter_posts/
+youtube_videos/
+evaluation/
+reports/
+demo_run/
 
 # Downloaded model files
 models/

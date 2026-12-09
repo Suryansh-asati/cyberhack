@@ -139,11 +139,11 @@ def detect_hate_or_anti_india(text: str) -> Tuple[bool, str]:
         # Initial thresholds for Toxic-BERT.
         # These are starting values, not validated accuracy guarantees.
         thresholds = {
-            "toxic": 0.85,
+            "toxic": 0.60,
             "severe_toxic": 0.50,
-            "obscene": 0.85,
-            "threat": 0.70,
-            "insult": 0.80,
+            "obscene": 0.70,
+            "threat": 0.60,
+            "insult": 0.65,
             "identity_hate": 0.50,
         }
 
